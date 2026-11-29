@@ -1,42 +1,49 @@
-# Konzept
+# Konzept: temperaturkontrolliertes Sauerteig-Glas
+
+Nur Konzept. Alle Zahlen sind Entwurfswerte und müssen am echten Glas geprüft werden.
 
 ## Ziel
 
-Ein neustartfester, selbstregelnder Monitor für Anstellgut. Der ESP32 ist die einzige Wahrheit (SSOT). Alles außerhalb (REST, Sinric Pro, Desktop-App) beobachtet nur und beeinflusst nie die Regelung.
+Ein Glas hält das Anstellgut auf konstanter Temperatur und misst per ToF-Sensor, wie hoch es steigt. Eine Auswertelogik erkennt daraus, in welcher Phase es ist und wann es den Höhepunkt erreicht hat.
 
-## Schichten (Aufrufe nur von oben nach unten)
+## Aufbau
 
-| Schicht | Inhalt |
+- **Glas** in einer isolierten Kammer, Deckel mit Öffnung für den Sensor
+- **Heizung** (Heizmatte oder Heizfolie am Glas) per PWM, kein Kühlen
+- **Temperatur**: DS18B20 am Glas, optional zweiter in der Kammer
+- **ToF-Sensor** VL53L0X im Deckel, misst von oben auf die Oberfläche
+- **ESP32** regelt und wertet aus, Anzeige per LED, Werte per WLAN (z. B. Home Assistant)
+
+## Temperaturregelung
+
+Solltemperatur einstellbar (Startwert 26 °C). PID auf die Heizleistung, Sicherheitsgrenze und Abschaltung bei Sensorausfall.
+
+## Höhenmessung
+
+- Rohwert: Abstand Sensor zu Oberfläche in mm
+- Nullpunkt: Messung direkt nach dem Füttern (Referenz = 0 % Anstieg)
+- Füllhöhe: Anstieg in % = (Referenz − aktueller Abstand) / Füllhöhe
+- Glättung: Median über mehrere Messungen, dann Tiefpass; Ausreißer durch Blasen und Schaum verwerfen
+- Messung alle 30–60 s reicht
+
+## Auswertelogik
+
+| Phase | Erkennung |
 |---|---|
-| 7 Beobachtung | WS2812B-Status-LEDs, Sinric Pro (nur lesen: Phase, Temperatur, Feuchte) |
-| 6 Kommunikation | REST (Status, Export, Fütterung starten/abbrechen), WebSocket-Telemetrie (nur lesen), Token-Auth |
-| 5 Persistenz | NVS (Konfig, Zustand nach Neustart), SD (Chargenhistorie, append-only, atomar) |
-| 4 Lebenszyklus | Zustandsautomat des Anstellguts |
-| 3 Regelung und Sicherheit | PID-Temperatur, Fütterungsautomat (IDLE, HEATING, HOLDING), Temperaturgrenze, Watchdog, Not-Aus |
-| 2 Signalverarbeitung | Skalierung, Tiefpass (α = 0,15 Temperatur), gleitender Mittelwert (N = 5 Feuchte) |
-| 1 Hardware | abstrakte Sensor-/Aktor-Klassen, I²C-Multiplexer, OneWire, SPI |
+| Ruhe | Anstieg unter ca. 5 % seit der Fütterung |
+| Aktiv | Höhe steigt stetig |
+| Peak | Anstieg flacht ab, Höhe erreicht das Maximum |
+| Fallend | Höhe sinkt nach dem Peak um mehr als eine Schwelle |
+| Überreif | lange nach dem Peak, Höhe deutlich unter dem Maximum |
 
-## Sensorik und Aktorik
-
-- Abstand VL53L0X (Gärhöhe), Temperatur DS18B20, Feuchte AM2320 oder AHT10, Gewicht HX711, Leistung INA226
-- Heizung (PWM), Lüfter (PWM), Servoventil
-
-## Lebenszyklus
-
-INIT → POST_FEED → ACTIVE → PEAK → DECLINING → OVERRIPE, daneben DORMANT (Lagerung). Übergänge ausschließlich aus Temperatur und Zeit, nie von außen.
-
-## Regelung
-
-PID auf Heizerleistung, Startwerte Kp 2,5 / Ki 0,1 / Kd 0,5 (zu tunen), Anti-Windup. Bei Neustart wird der Zustand aus NVS/SD wiederhergestellt, Betrieb auch ohne Netz.
-
-## Schnittstellen
-
-- Sinric Pro: drei reine Lesewerte (Phase, Heizungstemperatur, Feuchte), Aktualisierung alle 30 s. Alexa kann nur fragen, nie steuern.
-- Desktop-App (Python): Anzeige, Anstellgut-Verwaltung, Mock-Modus ohne ESP32.
+- Peak gilt erst als bestätigt, wenn die Höhe über mehrere Messungen unter dem Maximum bleibt
+- Ausgabe: aktuelle Phase, Anstieg in %, Zeit seit der Fütterung, Zeit bis zum Peak (Schätzung aus der Steigung)
+- Jede Fütterung wird als Charge mit Zeitverlauf gespeichert, damit Läufe vergleichbar sind
 
 ## Offene Punkte
 
-- [ ] Sensorliste final festlegen (die Teileliste enthält mehr als nötig)
-- [ ] PID-Gains am echten Glas tunen
-- [ ] Firmware-Repo anlegen, sobald die Umsetzung startet
-- [ ] Zugangsdaten über den zentralen Passwortmanager beziehen, nie ins Repo
+- [ ] Heizprinzip festlegen (Matte, Folie, Kammer) und Leistung
+- [ ] ToF auf Schaum und Glasdeckel testen (Reflexion, Mindestabstand)
+- [ ] Schwellen für die Phasen am echten Anstellgut kalibrieren
+- [ ] Entscheiden, ob zusätzlich gewogen wird (Gewicht trennt Anstieg von Verdunstung)
+- [ ] Firmware-Repo erst anlegen, wenn die Umsetzung startet

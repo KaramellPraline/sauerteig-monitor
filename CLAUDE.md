@@ -1,6 +1,6 @@
 # Kontext (kurz halten)
 
-- Konzeptprojekt: ESP32-Monitor für Sauerteig. Alles Wesentliche steht in `docs/KONZEPT.md`.
-- Sprache: Deutsch. Keine Zugangsdaten oder Geräte-IDs ins Repo.
-- Nichts als umgesetzt oder getestet darstellen.
-- Konzept in der bestehenden Datei pflegen, keine neuen Dokumente anlegen.
+- Konzeptprojekt: temperaturgeregeltes Sauerteig-Glas, ToF-Höhenmessung, Phasenerkennung. Alles in `docs/KONZEPT.md`.
+- Nur Konzept, keine Firmware oder Code in diesem Repo.
+- Sprache: Deutsch. Keine Zugangsdaten ins Repo.
+- Werte sind Entwürfe, nichts als getestet darstellen.
